@@ -10,23 +10,33 @@ A simple sketchpad project. ([Live Demo](http://yiom.github.io/sketchpad/))
 - [Nihey Takizawa](https://github.com/nihey)
 - [Jean Lucas](https://github.com/jeanleonino)
 
+> **Sketchpad 2.0 is on its way.** It is a rewrite with no dependencies: a
+> `<sketch-pad>` tag that works like any other form field. Follow it on the
+> [`next-version`](https://github.com/yiom/sketchpad/tree/next-version) branch.
+> The version described here is no longer maintained.
+
 ## Installation
-To install Sketchpad via [Bower](https://github.com/bower/bower):
-```
-$ bower install sketchpad --save
-```
-or use npm:
+
 ```
 npm install sketchpad
 ```
 
+This installs 0.1.0, which needs [jQuery](https://jquery.com) on the page first.
+It is a plain script, so load it with a `<script>` tag, not `import` or `require`.
+
+The code on this branch is a later version that was never published to npm. For
+the code npm installs, see the [`0.1.0`](https://github.com/yiom/sketchpad/tree/0.1.0) tag.
+
 ## Usage
 
-Having a canvas on the DOM:
+Add a canvas and both scripts to the page:
 ```html
 <canvas id="sketchpad"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/jquery@3/dist/jquery.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sketchpad@0.1.0/scripts/sketchpad.js"></script>
 ```
-You should simply configure it by instantiating the Sketchpad:
+Then create the Sketchpad:
 ```js
 var sketchpad = new Sketchpad({
   element: '#sketchpad',
@@ -52,14 +62,9 @@ sketchpad.penSize = 10;
 sketchpad.animate(10);
 ```
 
-For more documentation about the project, visit: TBA
-
 ## Contributing
 
-* Fork this repository.
-* Install with `npm install`
-* Send a PR
-
+New work happens on the [`next-version`](https://github.com/yiom/sketchpad/tree/next-version) branch.
 
 ### Contributors
 
