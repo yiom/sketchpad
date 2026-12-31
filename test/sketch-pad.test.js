@@ -15,6 +15,7 @@ const html = `<!doctype html>
   <button type="button" commandfor="pad" command="--undo">Undo</button>
   <button type="button" commandfor="pad" command="--redo">Redo</button>
   <button type="button" commandfor="pad" command="--clear">Clear</button>
+  <button type="button" commandfor="pad" command="--eraser">Eraser</button>
   <button id="send">Send</button>
 </form>
 <script type="module" src="/sketch-pad.js"></script>`;
@@ -121,6 +122,35 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 
       await draw(180);
       assert.equal(await pad((element) => element.redo()), false);
       assert.equal(await count(), 1);
+    });
+
+    test('the eraser removes the strokes it crosses, as one step', async () => {
+      const box = await page.locator('#pad').boundingBox();
+      const drag = async (x, from, to) => {
+        await page.mouse.move(box.x + x, box.y + from);
+        await page.mouse.down();
+        await page.mouse.move(box.x + x, box.y + to); // in one jump, as a fast hand would
+        await page.mouse.up();
+      };
+      for (const y of [60, 130, 250]) await draw(y);
+      const value = await pad((element) => element.value);
+      await page.click('text=Eraser');
+      assert.ok(await pad((element) => element.eraser && element.matches(':state(eraser)')));
+
+      await pad((element) => { element.changes = 0; element.addEventListener('change', () => element.changes++); });
+      await drag(500, 20, 200);
+      assert.equal(await pad((element) => element.value), value, 'nothing was there');
+      assert.equal(await pad((element) => element.changes), 0);
+
+      await drag(200, 20, 200);
+      assert.equal(await count(), 1);
+      assert.equal(await pad((element) => element.changes), 1);
+      await page.click('text=Undo');
+      assert.equal(await pad((element) => element.value), value);
+
+      await page.click('text=Eraser');
+      await draw(280);
+      assert.equal(await count(), 4);
     });
 
     test('setting the value it already has keeps the history', async () => {

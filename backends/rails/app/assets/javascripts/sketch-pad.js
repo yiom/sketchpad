@@ -17,6 +17,7 @@
 
 const PAUSE_BETWEEN_STROKES = 150;
 const MIN_DISTANCE = 1.5; // CSS pixels; closer samples add data but no detail
+const ERASER_SIZE = 12; // CSS pixels
 
 // Importing this file on a server is harmless: there it defines nothing.
 export class SketchPad extends (globalThis.HTMLElement ?? Object) {
@@ -33,7 +34,9 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   #past = [];
   #future = [];
   #edited = false; // once true, the `value` attribute is only the reset value
-  #current = null; // the stroke being drawn: { pointerId, startedAt, stroke }
+  #current = null; // while the pointer is down: { pointerId, startedAt, stroke }
+                   // or, when erasing, { pointerId, kept, last }
+  #eraser = false;
   #replaying = null;
   #frame = 0;
   #painted = null; // the strokes now on #canvas, or null to start over
@@ -145,6 +148,15 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   get penSize() { return positive(this.getAttribute('pen-size'), 4); }
   set penSize(value) { this.setAttribute('pen-size', value); }
 
+  // Whether the pointer erases, a whole stroke at a time, instead of drawing.
+  // Style it with :state(eraser). It is not an attribute, because frameworks
+  // that own the page's HTML would take it away again.
+  get eraser() { return this.#eraser; }
+  set eraser(value) {
+    this.#eraser = Boolean(value);
+    this.#internals.states[this.#eraser ? 'add' : 'delete']('eraser');
+  }
+
   // Each returns whether anything changed. Like setting `value` on an input,
   // calling them from code does not fire events.
   undo() {
@@ -189,33 +201,33 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   get #editable() { return !this.readOnly && !this.matches(':disabled'); }
 
   #startStroke(event) {
-    if (!this.#editable || this.#current || !event.isPrimary || event.button !== 0) return;
+    const eraserTip = event.button === 5; // the other end of some pens
+    if (!this.#editable || this.#current || !event.isPrimary || (event.button && !eraserTip)) return;
     // Firefox leaves its validation bubble open, covering whatever is below the
     // pad, until the field loses focus. This same press then focuses it again.
     if (!this.validity.valid) this.blur();
     this.#replaying = null;
     this.#overlay.setPointerCapture(event.pointerId);
-    this.#current = {
-      pointerId: event.pointerId,
-      startedAt: event.timeStamp,
-      stroke: { color: this.color, size: this.penSize, points: [] },
-    };
-    this.#addPoints([event]);
+    this.#current = { pointerId: event.pointerId, startedAt: event.timeStamp };
+    if (this.eraser || eraserTip) this.#current.kept = this.#strokes;
+    else this.#current.stroke = { color: this.color, size: this.penSize, points: [] };
+    this.#follow([event]);
   }
 
   #extendStroke(event) {
     if (event.pointerId !== this.#current?.pointerId) return;
     // Browsers batch fast movement into one event; this recovers every sample.
     const samples = event.getCoalescedEvents?.() ?? [];
-    this.#addPoints(samples.length ? samples : [event]);
+    this.#follow(samples.length ? samples : [event]);
   }
 
   #finishStroke(event) {
     if (event.pointerId !== this.#current?.pointerId) return;
-    this.#addPoints([event], 0); // end exactly where the pointer did
-    const { stroke } = this.#current;
+    this.#follow([event], 0); // end exactly where the pointer did
+    const { stroke, kept } = this.#current;
     this.#current = null;
-    this.#commit([...this.#strokes, stroke]);
+    if (kept === this.#strokes) return; // nothing was erased
+    this.#commit(kept ?? [...this.#strokes, stroke]);
     this.#announceEdit();
   }
 
@@ -224,22 +236,34 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
     this.#requestRender();
   }
 
-  #addPoints(samples, minDistance = MIN_DISTANCE) {
-    const { stroke: { points }, startedAt } = this.#current;
+  #follow(samples, minDistance = MIN_DISTANCE) {
+    const { stroke, startedAt } = this.#current;
     const box = this.#overlay.getBoundingClientRect();
     const scaleX = this.width / box.width;
     const scaleY = this.height / box.height;
     for (const { clientX, clientY, timeStamp } of samples) {
       const x = round((clientX - box.left) * scaleX);
       const y = round((clientY - box.top) * scaleY);
-      const last = points.at(-1);
+      if (!stroke) {
+        this.#erase([x, y], ERASER_SIZE / 2 * scaleX);
+        continue;
+      }
+      const last = stroke.points.at(-1);
       if (last) {
         const distance = Math.hypot((x - last[0]) / scaleX, (y - last[1]) / scaleY);
         if (distance === 0 || distance < minDistance) continue;
       }
-      points.push([x, y, Math.max(0, Math.round(timeStamp - startedAt))]);
+      stroke.points.push([x, y, Math.max(0, Math.round(timeStamp - startedAt))]);
     }
     this.#requestRender();
+  }
+
+  // Removes every stroke between the last position and this one.
+  #erase(position, radius) {
+    const { kept, last = position } = this.#current;
+    const left = kept.filter(({ points, size }) => !touches(points, [last, position], radius + size / 2));
+    if (left.length < kept.length) this.#current.kept = left;
+    this.#current.last = position;
   }
 
   #onKeyDown(event) {
@@ -254,6 +278,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   // <button type="button" commandfor="pad" command="--undo">
   #onCommand(command) {
     if (command === '--replay') return this.replay();
+    if (command === '--eraser') return void (this.eraser = !this.eraser);
     if (!this.#editable || this.#current) return;
     const changed =
       command === '--undo' ? this.undo() :
@@ -324,6 +349,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
         cursor: ${this.#editable ? 'crosshair' : 'default'};
         touch-action: ${this.#editable ? 'none' : 'auto'};
       }
+      :host(:state(eraser)) canvas + canvas { cursor: ${this.#editable ? 'cell' : 'default'}; }
     `);
     this.#painted = null;
     this.#requestRender();
@@ -378,7 +404,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   // What to show now: strokes that are complete, and the one that is not.
   #scene() {
     const strokes = this.#strokes;
-    if (!this.#replaying) return { finished: strokes, changing: this.#current?.stroke };
+    if (!this.#replaying) return { finished: this.#current?.kept ?? strokes, changing: this.#current?.stroke };
 
     const { startedAt, speed } = this.#replaying;
     let remaining = (performance.now() - startedAt) * speed;
@@ -414,6 +440,32 @@ function trace(points, path) {
   }
   const [endX, endY] = points.at(-1);
   path.lineTo(points.length === 1 ? endX + 0.01 : endX, endY); // a tap is a dot
+}
+
+// Whether two lines, each a list of points, come within `distance` of each other.
+// Unless they cross, they are closest at the end of some segment.
+function touches(a, b, distance) {
+  for (let i = 0; i < a.length; i++) {
+    const [a1, a2] = [a[i], a[i + 1] ?? a[i]];
+    for (let j = 0; j < b.length; j++) {
+      const [b1, b2] = [b[j], b[j + 1] ?? b[j]];
+      if (cross(a1, a2, b1, b2) || Math.min(
+        gap(a1, b1, b2), gap(a2, b1, b2), gap(b1, a1, a2), gap(b2, a1, a2),
+      ) <= distance) return true;
+    }
+  }
+  return false;
+}
+
+// Which side of the line through a and b the point is on: its sign says.
+const side = (a, b, [x, y]) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+const cross = (a1, a2, b1, b2) => side(a1, a2, b1) * side(a1, a2, b2) < 0 && side(b1, b2, a1) * side(b1, b2, a2) < 0;
+
+// How far a point is from the segment between a and b.
+function gap([x, y], [ax, ay], [bx, by]) {
+  const [dx, dy] = [bx - ax, by - ay];
+  const along = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + along * dx - x, ay + along * dy - y);
 }
 
 // --- SVG -------------------------------------------------------------------

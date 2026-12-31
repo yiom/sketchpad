@@ -39,6 +39,8 @@ export class SketchPad extends HTMLElement {
   height: number;
   color: string;
   penSize: number;
+  /** Whether the pointer erases, a whole stroke at a time, instead of drawing. */
+  eraser: boolean;
   readonly type: 'sketch-pad';
   readonly form: HTMLFormElement | null;
   readonly labels: NodeList;
