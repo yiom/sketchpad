@@ -188,10 +188,22 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
     this.#requestRender();
   }
 
-  toBlob(type = 'image/png', quality) {
+  // `background` is a color, or an <img> or canvas to stretch behind the drawing.
+  // A CSS background on the pad shows there too, but is not part of any export.
+  toBlob({ type = 'image/png', quality, background } = {}) {
     this.#replaying = null;
     this.#render();
-    return new Promise((resolve) => this.#canvas.toBlob(resolve, type, quality));
+    const { width, height } = this.#canvas;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const context = canvas.getContext('2d');
+    if (typeof background === 'string') {
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+    } else if (background) {
+      context.drawImage(background, 0, 0, width, height);
+    }
+    context.drawImage(this.#canvas, 0, 0);
+    return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
   }
 
   toSVG(options) { return toSVG(this.value, options); }

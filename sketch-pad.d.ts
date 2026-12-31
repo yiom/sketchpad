@@ -53,7 +53,12 @@ export class SketchPad extends HTMLElement {
   redo(): boolean;
   clear(): boolean;
   replay(options?: { speed?: number }): void;
-  toBlob(type?: string, quality?: number): Promise<Blob | null>;
+  toBlob(options?: {
+    type?: string;
+    quality?: number;
+    /** A color, or a picture to stretch behind the drawing. */
+    background?: string | CanvasImageSource;
+  }): Promise<Blob | null>;
   toSVG(options?: SVGOptions): string;
 }
 

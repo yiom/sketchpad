@@ -218,6 +218,23 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 
       assert.ok(different < 20, `${different} pixels differ`);
     });
 
+    test('an exported image can have a background', async () => {
+      await draw();
+      const corners = await pad(async (element) => {
+        const picture = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+        const context = picture.getContext('2d');
+        context.fillStyle = 'rgb(0, 128, 0)';
+        context.fillRect(0, 0, 1, 1);
+        return Promise.all([undefined, 'white', picture].map(async (background) => {
+          const image = await createImageBitmap(await element.toBlob({ background }));
+          const copy = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          copy.drawImage(image, 0, 0);
+          return [...copy.getImageData(image.width - 1, image.height - 1, 1, 1).data].join();
+        }));
+      });
+      assert.deepEqual(corners, ['0,0,0,0', '255,255,255,255', '0,128,0,255']);
+    });
+
     test('an animated SVG draws itself, even as an image', async () => {
       const value = JSON.stringify({ version: 1, width: 300, height: 200, strokes: [
         { color: '#000', size: 6, points: '200 200 0 1000 0 200 1000 0 200' },
