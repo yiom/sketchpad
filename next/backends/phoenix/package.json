@@ -1,0 +1,6 @@
+{
+  "name": "sketchpad",
+  "private": true,
+  "type": "module",
+  "main": "./priv/static/phoenix.js"
+}
