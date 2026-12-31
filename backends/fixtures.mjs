@@ -33,6 +33,8 @@ const valid = [
   drawing(stroke('1000 1000 0', 'rebeccapurple', 12)),
   drawing(stroke('0 0 0 1 1 1', 'color(display-p3 1 0 0 / 50%)')),
   drawing(),
+  // Fields a later version might add are kept, and otherwise ignored.
+  JSON.stringify({ ...JSON.parse(drawing({ ...stroke('100 100 0 50 50 10'), later: [1] })), later: {} }),
 ];
 
 const invalid = [
