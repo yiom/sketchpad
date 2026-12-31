@@ -1,4 +1,4 @@
-// Demo: node next/demo.mjs, then open http://localhost:8123
+// Demo: node demo.mjs, then open http://localhost:8123
 // The page contains no script of its own; it only loads the element.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
