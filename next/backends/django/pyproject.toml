@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "django-sketchpad"
+version = "1.0.0a0"
+description = "A drawing field for Django forms"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = ["django>=5.2"]
+
+[tool.setuptools]
+packages = ["sketchpad"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+sketchpad = ["static/sketchpad/*.js", "templates/sketchpad/*.html"]
