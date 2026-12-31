@@ -273,7 +273,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   // Removes every stroke between the last position and this one.
   #erase(position, radius) {
     const { kept, last = position } = this.#current;
-    const left = kept.filter(({ points, size }) => !touches(points, [last, position], radius + size / 2));
+    const left = kept.filter(({ points, size }) => !touches(points, last, position, radius + size / 2));
     if (left.length < kept.length) this.#current.kept = left;
     this.#current.last = position;
   }
@@ -454,17 +454,18 @@ function trace(points, path) {
   path.lineTo(points.length === 1 ? endX + 0.01 : endX, endY); // a tap is a dot
 }
 
-// Whether two lines, each a list of points, come within `distance` of each other.
-// Unless they cross, they are closest at the end of some segment.
-function touches(a, b, distance) {
-  for (let i = 0; i < a.length; i++) {
-    const [a1, a2] = [a[i], a[i + 1] ?? a[i]];
-    for (let j = 0; j < b.length; j++) {
-      const [b1, b2] = [b[j], b[j + 1] ?? b[j]];
-      if (cross(a1, a2, b1, b2) || Math.min(
-        gap(a1, b1, b2), gap(a2, b1, b2), gap(b1, a1, a2), gap(b2, a1, a2),
-      ) <= distance) return true;
-    }
+// Whether a stroke comes within `distance` of the segment from b1 to b2. Unless
+// two segments cross, they are closest at the end of one of them.
+function touches(points, b1, b2, distance) {
+  const [left, right] = [Math.min(b1[0], b2[0]) - distance, Math.max(b1[0], b2[0]) + distance];
+  const [top, bottom] = [Math.min(b1[1], b2[1]) - distance, Math.max(b1[1], b2[1]) + distance];
+  for (let i = 0; i < points.length; i++) {
+    const a1 = points[i];
+    const a2 = points[i + 1] ?? a1;
+    if ((a1[0] < left && a2[0] < left) || (a1[0] > right && a2[0] > right)) continue; // most are nowhere near
+    if ((a1[1] < top && a2[1] < top) || (a1[1] > bottom && a2[1] > bottom)) continue;
+    if (cross(a1, a2, b1, b2)) return true;
+    if (Math.min(gap(a1, b1, b2), gap(a2, b1, b2), gap(b1, a1, a2), gap(b2, a1, a2)) <= distance) return true;
   }
   return false;
 }
