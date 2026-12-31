@@ -182,6 +182,8 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
     return new Promise((resolve) => this.#canvas.toBlob(resolve, type, quality));
   }
 
+  toSVG(options) { return toSVG(this.value, options); }
+
   // --- User input ----------------------------------------------------------
 
   get #editable() { return !this.readOnly && !this.matches(':disabled'); }
@@ -394,14 +396,15 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
 }
 
 function paint(context, { color, size, points }) {
+  const path = new Path2D();
+  trace(points, path);
   context.strokeStyle = color;
   context.lineWidth = size;
-  context.stroke(smoothPath(points));
+  context.stroke(path);
 }
 
 // Curves through the midpoints between samples, using the samples as controls.
-function smoothPath(points) {
-  const path = new Path2D();
+function trace(points, path) {
   const [x, y] = points[0];
   path.moveTo(x, y);
   for (let i = 1; i < points.length - 1; i++) {
@@ -411,14 +414,46 @@ function smoothPath(points) {
   }
   const [endX, endY] = points.at(-1);
   path.lineTo(points.length === 1 ? endX + 0.01 : endX, endY); // a tap is a dot
-  return path;
 }
+
+// --- SVG -------------------------------------------------------------------
+
+const COLOR = /^(?:#[0-9a-f]{3,8}|[a-z]{1,30}|(?:rgb|hsl)a?\([\w .,%/+-]*\)|(?:hwb|lab|lch|oklab|oklch|color)\([\w .,%/+-]*\))$/i;
+
+// Turns a value into an <svg>, on a server as well as in a page. An empty value
+// is an empty string, and anything that is not a drawing throws.
+//
+// Numbers are in twentieths of a unit. Midpoints are then whole, so every
+// language in backends/ can print exactly the same thing.
+export function toSVG(value, { label = 'Drawing' } = {}) {
+  if (!value) return '';
+  const { width, height, strokes } = JSON.parse(value);
+  const units = (...numbers) => numbers.map((number) => Math.round(number * 20)).join(' ');
+  const paths = readStrokes(strokes).map(({ color, size, points }) => {
+    let d = '';
+    trace(points, {
+      moveTo: (...to) => { d += `M${units(...to)}`; },
+      quadraticCurveTo: (cx, cy, x, y) => { d += `Q${units(cx, cy)} ${units(x, y)}`; },
+      lineTo: (...to) => { d += `L${units(...to)}`; },
+    });
+    return `<path d="${d}" stroke="${COLOR.test(color) ? color : '#000'}" stroke-width="${units(size)}"/>`;
+  });
+  const [w, h] = [positive(width, 400), positive(height, 300)];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${units(w, h)}" width="${Math.round(w)}" height="${Math.round(h)}" ` +
+    `fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${escape(label)}">${paths.join('')}</svg>`;
+}
+
+function escape(text) {
+  return String(text).replace(/[&<>"]/g, (character) => `&#${character.charCodeAt()};`);
+}
+
+// --- Values ----------------------------------------------------------------
 
 // Like a native input, an unusable value becomes an empty one.
 function parse(value) {
   if (!value) return [];
   try {
-    return JSON.parse(value).strokes.map(readStroke).filter((stroke) => stroke.points.length);
+    return readStrokes(JSON.parse(value).strokes);
   } catch {
     console.warn('<sketch-pad>: ignored a value that is not a drawing');
     return [];
@@ -454,6 +489,10 @@ function unpack(text) {
     points.push([x / 10, y / 10, time]);
   }
   return points;
+}
+
+function readStrokes(strokes) {
+  return strokes.map(readStroke).filter((stroke) => stroke.points.length);
 }
 
 function readStroke({ color, size, points, lines }) {

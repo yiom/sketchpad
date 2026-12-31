@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import * as playwright from 'playwright';
+import { toSVG } from '../sketch-pad.js';
 
 const element = readFileSync(new URL('../sketch-pad.js', import.meta.url), 'utf8');
 const { valid: fixtures } = JSON.parse(readFileSync(new URL('../backends/fixtures.json', import.meta.url), 'utf8'));
@@ -17,6 +18,27 @@ const html = `<!doctype html>
   <button id="send">Send</button>
 </form>
 <script type="module" src="/sketch-pad.js"></script>`;
+
+describe('toSVG', () => {
+  test('renders drawings without a browser', () => {
+    for (const { json, svg } of fixtures) assert.equal(toSVG(json), svg);
+    assert.equal(toSVG(''), '');
+  });
+
+  test('throws when it is not given a drawing', () => {
+    for (const value of ['nope', '7', '{}', '{"strokes":[{}]}']) assert.throws(() => toSVG(value));
+  });
+
+  test('cannot be made to output other markup', () => {
+    const value = JSON.stringify({
+      width: '"><script>', height: '"><script>',
+      strokes: ['"><script>', 'url(https://example.com)'].map((color) => ({ color, size: '"><script>', points: '1 2 3' })),
+    });
+    const svg = toSVG(value, { label: '"><script>' });
+    assert.doesNotMatch(svg, /<script|url\(/);
+    assert.equal(svg.match(/stroke="#000" stroke-width="80"/g).length, 2);
+  });
+});
 
 for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 'firefox', 'webkit']) {
   describe(engine, () => {
@@ -142,11 +164,28 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 
 
     test('values round-trip, and unusable ones are empty', async () => {
       for (const { json } of fixtures) {
-        const expected = JSON.parse(json).strokes.length ? json : '';
+        const known = JSON.stringify(JSON.parse(json), (key, value) => (key === 'later' ? undefined : value));
+        const expected = JSON.parse(json).strokes.length ? known : '';
         const value = await pad((element, json) => { element.width = 400; element.value = json; return element.value; }, json);
         assert.equal(value, expected);
       }
       assert.equal(await pad((element) => { element.value = 'nope'; return element.value; }), '');
+    });
+
+    test('the SVG looks like the drawing', async () => {
+      await draw();
+      const different = await pad(async (element) => {
+        const canvas = element.shadowRoot.querySelector('canvas');
+        const image = new Image();
+        image.src = URL.createObjectURL(new Blob([element.toSVG()], { type: 'image/svg+xml' }));
+        await image.decode();
+        await element.toBlob(); // paints now
+        const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+        copy.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const [a, b] = [copy, canvas.getContext('2d')].map((context) => context.getImageData(0, 0, canvas.width, canvas.height).data);
+        return a.filter((value, i) => i % 4 === 3 && Math.abs(value - b[i]) > 128).length;
+      });
+      assert.ok(different < 20, `${different} pixels differ`);
     });
 
     test('drawings from Sketchpad 0.1 load', async () => {

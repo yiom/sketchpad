@@ -52,7 +52,16 @@ export class SketchPad extends HTMLElement {
   clear(): boolean;
   replay(options?: { speed?: number }): void;
   toBlob(type?: string, quality?: number): Promise<Blob | null>;
+  toSVG(options?: SVGOptions): string;
 }
+
+export interface SVGOptions {
+  /** What a screen reader calls the image. Default: "Drawing". */
+  label?: string;
+}
+
+/** Turns a value into an `<svg>`, on a server too. Throws if it is not a drawing. */
+export function toSVG(value: string, options?: SVGOptions): string;
 
 declare global {
   interface HTMLElementTagNameMap {
