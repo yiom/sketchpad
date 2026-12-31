@@ -2,6 +2,7 @@
 // The page contains no script of its own; it only loads the element.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { toSVG } from './sketch-pad.js';
 
 const port = Number(process.env.PORT) || 8123;
 const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,7 +16,7 @@ const page = (body) => `<!doctype html>
 <style>
   body { font: 1rem/1.5 system-ui; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
   label { display: block; }
-  sketch-pad { background: #fff; border-radius: 6px; }
+  sketch-pad, img { background: #fff; border-radius: 6px; max-width: 100%; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
 </style>
 ${body}
@@ -29,16 +30,18 @@ const form = page(`
   <p>
     <button type="button" commandfor="pad" command="--undo">Undo</button>
     <button type="button" commandfor="pad" command="--redo">Redo</button>
+    <button type="button" commandfor="pad" command="--eraser">Pen / eraser</button>
     <button type="button" commandfor="pad" command="--clear">Clear</button>
     <button type="button" commandfor="pad" command="--replay">Replay</button>
   </p>
   <p><button type="reset">Reset</button> <button>Send</button></p>
 </form>`);
 
+// The server draws it back: an image that replays the drawing, with no script.
 const result = (drawing) => page(`
 <h1>The server received</h1>
-<sketch-pad id="pad" width="600" height="360" readonly aria-label="Submitted drawing" value="${escape(drawing)}"></sketch-pad>
-<p><button type="button" commandfor="pad" command="--replay">Replay</button> <a href="/">Draw another</a></p>
+<img alt="Your drawing" src="data:image/svg+xml,${encodeURIComponent(toSVG(drawing, { animated: true }))}">
+<p><a href="/">Draw another</a></p>
 <p>${drawing.length} characters</p>
 <pre>${escape(drawing)}</pre>`);
 
@@ -51,5 +54,11 @@ createServer(async (request, response) => {
   if (request.method !== 'POST') return response.end(form);
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  response.end(result(new URLSearchParams(Buffer.concat(chunks).toString()).get('drawing') ?? ''));
+  const drawing = new URLSearchParams(Buffer.concat(chunks).toString()).get('drawing') ?? '';
+  try {
+    response.end(result(drawing));
+  } catch {
+    response.statusCode = 400;
+    response.end(page('<p>That is not a drawing.</p>'));
+  }
 }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}`));
