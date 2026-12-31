@@ -1,0 +1,40 @@
+---
+// <SketchPad name="drawing" required />
+//
+// Renders a plain <sketch-pad>. Astro bundles the script once per page, however
+// many pads there are, and leaves it out of pages that have none.
+import type { HTMLAttributes } from 'astro/types';
+import type { Drawing } from './sketch-pad.js';
+
+interface Props extends Omit<HTMLAttributes<'div'>, 'color'> {
+  name?: string;
+  /** A drawing to start with: the submitted string, or the parsed object. */
+  value?: string | Drawing;
+  width?: number;
+  height?: number;
+  color?: string;
+  penSize?: number;
+  required?: boolean;
+  readonly?: boolean;
+  disabled?: boolean;
+  form?: string;
+}
+
+const { value, width = 400, height = 300, penSize, ...attributes } = Astro.props;
+const json = value && typeof value === 'object' ? JSON.stringify(value) : value;
+---
+
+<sketch-pad {...attributes} value={json} width={width} height={height} pen-size={penSize}>
+  <span style={`width: ${width}px; aspect-ratio: ${width} / ${height}`}></span>
+</sketch-pad>
+
+<script>
+  import './sketch-pad.js';
+</script>
+
+<style>
+  /* Holds the pad's space until the script runs, so the page doesn't jump.
+     The element's shadow root then hides the span. */
+  sketch-pad:not(:defined) { display: inline-block; max-width: 100%; border: 1px solid #8888; }
+  span { display: block; max-width: 100%; }
+</style>

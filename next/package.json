@@ -1,0 +1,16 @@
+{
+  "name": "sketchpad",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "description": "A drawing field for HTML forms.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./sketch-pad.d.ts", "default": "./sketch-pad.js" },
+    "./astro": "./SketchPad.astro"
+  },
+  "files": ["sketch-pad.js", "sketch-pad.d.ts", "SketchPad.astro"],
+  "keywords": ["sketchpad", "drawing", "web-component", "form", "astro", "astro-component"],
+  "peerDependencies": { "astro": ">=5" },
+  "peerDependenciesMeta": { "astro": { "optional": true } }
+}

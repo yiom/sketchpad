@@ -1,0 +1,476 @@
+// <sketch-pad>: a drawing field for HTML forms.
+//
+//   <sketch-pad name="drawing" required></sketch-pad>
+//
+// It behaves like a <textarea>, except that you draw in it. Its value is a JSON
+// string, or '' when nothing is drawn:
+//
+//   {"version":1,"width":400,"height":300,
+//    "strokes":[{"color":"#000","size":4,"points":"200 1500 0 12 -3 8 ..."}]}
+//
+// Points are x, y and milliseconds, over and over. Each is the difference from
+// the point before, with x and y in tenths of a unit. That posts in a fraction
+// of the space of nested arrays, which `value` also accepts: [[x, y, ms], ...].
+//
+// Finished strokes are never mutated. Undo only has to remember arrays, and
+// anything derived from a stroke can be cached against it.
+
+const PAUSE_BETWEEN_STROKES = 150;
+const MIN_DISTANCE = 1.5; // CSS pixels; closer samples add data but no detail
+
+// Importing this file on a server is harmless: there it defines nothing.
+export class SketchPad extends (globalThis.HTMLElement ?? Object) {
+  static formAssociated = true;
+  static observedAttributes = ['value', 'width', 'height', 'required', 'readonly'];
+
+  #internals = this.attachInternals();
+  #canvas = document.createElement('canvas'); // finished strokes, painted once
+  #overlay = document.createElement('canvas'); // the one stroke that is changing
+  #sheet = new CSSStyleSheet();
+  #resizeObserver = new ResizeObserver(() => this.#render());
+
+  #strokes = [];
+  #past = [];
+  #future = [];
+  #edited = false; // once true, the `value` attribute is only the reset value
+  #current = null; // the stroke being drawn: { pointerId, startedAt, stroke }
+  #animation = null;
+  #frame = 0;
+  #painted = null; // the strokes now on #canvas, or null to start over
+
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [this.#sheet];
+    root.append(this.#canvas, this.#overlay);
+    this.#overlay.width = 0; // takes no memory until something is drawn on it
+
+    this.#internals.role = 'img';
+    this.#internals.ariaRoleDescription = 'drawing field';
+
+    this.#overlay.addEventListener('pointerdown', (event) => this.#startStroke(event));
+    this.#overlay.addEventListener('pointermove', (event) => this.#extendStroke(event));
+    this.#overlay.addEventListener('pointerup', (event) => this.#finishStroke(event));
+    this.#overlay.addEventListener('pointercancel', () => this.#abandonStroke());
+    this.addEventListener('keydown', (event) => this.#onKeyDown(event));
+    this.addEventListener('command', (event) => this.#onCommand(event.command));
+
+    this.#layout();
+    this.#sync();
+  }
+
+  // --- Lifecycle -----------------------------------------------------------
+
+  connectedCallback() {
+    if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
+    this.#resizeObserver.observe(this.#canvas);
+  }
+
+  disconnectedCallback() {
+    this.#resizeObserver.disconnect();
+    this.#abandonStroke();
+    this.#animation = null;
+  }
+
+  attributeChangedCallback(name) {
+    if (name === 'value' && !this.#edited) this.#load(this.defaultValue);
+    if (name === 'readonly') this.#abandonStroke();
+    if (name === 'value' || name === 'required') this.#sync();
+    else this.#layout();
+  }
+
+  formDisabledCallback() {
+    this.#abandonStroke();
+    this.#layout();
+  }
+
+  formResetCallback() {
+    this.#edited = false;
+    this.#load(this.defaultValue);
+  }
+
+  // Called after a reload or back/forward, with the state given to setFormValue.
+  formStateRestoreCallback(state) {
+    this.value = state;
+  }
+
+  // --- Field API, named after what native inputs use -----------------------
+
+  get value() {
+    if (!this.#strokes.length) return '';
+    const { width, height } = this;
+    return `{"version":1,"width":${width},"height":${height},"strokes":[${this.#strokes.map(serialize)}]}`;
+  }
+  set value(value) {
+    this.#edited = true;
+    this.#load(value);
+  }
+
+  get defaultValue() { return this.getAttribute('value') ?? ''; }
+  set defaultValue(value) { this.setAttribute('value', value); }
+
+  get name() { return this.getAttribute('name') ?? ''; }
+  set name(value) { this.setAttribute('name', value); }
+
+  get required() { return this.hasAttribute('required'); }
+  set required(value) { this.toggleAttribute('required', Boolean(value)); }
+
+  get readOnly() { return this.hasAttribute('readonly'); }
+  set readOnly(value) { this.toggleAttribute('readonly', Boolean(value)); }
+
+  get disabled() { return this.hasAttribute('disabled'); }
+  set disabled(value) { this.toggleAttribute('disabled', Boolean(value)); }
+
+  get type() { return 'sketch-pad'; }
+  get form() { return this.#internals.form; }
+  get labels() { return this.#internals.labels; }
+  get validity() { return this.#internals.validity; }
+  get validationMessage() { return this.#internals.validationMessage; }
+  get willValidate() { return this.#internals.willValidate; }
+  checkValidity() { return this.#internals.checkValidity(); }
+  reportValidity() { return this.#internals.reportValidity(); }
+
+  // --- Drawing API ---------------------------------------------------------
+
+  get width() { return positive(this.getAttribute('width'), 400); }
+  set width(value) { this.setAttribute('width', value); }
+
+  get height() { return positive(this.getAttribute('height'), 300); }
+  set height(value) { this.setAttribute('height', value); }
+
+  get color() { return this.getAttribute('color') ?? '#000000'; }
+  set color(value) { this.setAttribute('color', value); }
+
+  get penSize() { return positive(this.getAttribute('pen-size'), 4); }
+  set penSize(value) { this.setAttribute('pen-size', value); }
+
+  // Each returns whether anything changed. Like setting `value` on an input,
+  // calling them from code does not fire events.
+  undo() {
+    if (!this.#past.length) return false;
+    this.#future.push(this.#strokes);
+    this.#show(this.#past.pop());
+    return true;
+  }
+
+  redo() {
+    if (!this.#future.length) return false;
+    this.#past.push(this.#strokes);
+    this.#show(this.#future.pop());
+    return true;
+  }
+
+  clear() {
+    if (!this.#strokes.length) return false;
+    this.#commit([]);
+    return true;
+  }
+
+  // Redraws the sketch at the speed it was drawn.
+  animate({ speed = 1 } = {}) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.#abandonStroke();
+    this.#animation = { startedAt: performance.now(), speed };
+    this.#requestRender();
+  }
+
+  toBlob(type = 'image/png', quality) {
+    this.#animation = null;
+    this.#render();
+    return new Promise((resolve) => this.#canvas.toBlob(resolve, type, quality));
+  }
+
+  // --- User input ----------------------------------------------------------
+
+  get #editable() { return !this.readOnly && !this.matches(':disabled'); }
+
+  #startStroke(event) {
+    if (!this.#editable || this.#current || !event.isPrimary || event.button !== 0) return;
+    // Firefox leaves its validation bubble open, covering whatever is below the
+    // pad, until the field loses focus. This same press then focuses it again.
+    if (!this.validity.valid) this.blur();
+    this.#animation = null;
+    this.#overlay.setPointerCapture(event.pointerId);
+    this.#current = {
+      pointerId: event.pointerId,
+      startedAt: event.timeStamp,
+      stroke: { color: this.color, size: this.penSize, points: [] },
+    };
+    this.#addPoints([event]);
+  }
+
+  #extendStroke(event) {
+    if (event.pointerId !== this.#current?.pointerId) return;
+    // Browsers batch fast movement into one event; this recovers every sample.
+    const samples = event.getCoalescedEvents?.() ?? [];
+    this.#addPoints(samples.length ? samples : [event]);
+  }
+
+  #finishStroke(event) {
+    if (event.pointerId !== this.#current?.pointerId) return;
+    this.#addPoints([event], 0); // end exactly where the pointer did
+    const { stroke } = this.#current;
+    this.#current = null;
+    this.#commit([...this.#strokes, stroke]);
+    this.#announceEdit();
+  }
+
+  #abandonStroke() {
+    this.#current = null;
+    this.#requestRender();
+  }
+
+  #addPoints(samples, minDistance = MIN_DISTANCE) {
+    const { stroke: { points }, startedAt } = this.#current;
+    const box = this.#overlay.getBoundingClientRect();
+    const scaleX = this.width / box.width;
+    const scaleY = this.height / box.height;
+    for (const { clientX, clientY, timeStamp } of samples) {
+      const x = round((clientX - box.left) * scaleX);
+      const y = round((clientY - box.top) * scaleY);
+      const last = points.at(-1);
+      if (last) {
+        const distance = Math.hypot((x - last[0]) / scaleX, (y - last[1]) / scaleY);
+        if (distance === 0 || distance < minDistance) continue;
+      }
+      points.push([x, y, Math.max(0, Math.round(timeStamp - startedAt))]);
+    }
+    this.#requestRender();
+  }
+
+  #onKeyDown(event) {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const command = key === 'z' ? (event.shiftKey ? '--redo' : '--undo') : key === 'y' ? '--redo' : null;
+    if (!command) return;
+    event.preventDefault();
+    this.#onCommand(command);
+  }
+
+  // <button type="button" commandfor="pad" command="--undo">
+  #onCommand(command) {
+    if (command === '--animate') return this.animate();
+    if (!this.#editable || this.#current) return;
+    const changed =
+      command === '--undo' ? this.undo() :
+      command === '--redo' ? this.redo() :
+      command === '--clear' ? this.clear() : false;
+    if (changed) this.#announceEdit();
+  }
+
+  #announceEdit() {
+    this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // --- State ---------------------------------------------------------------
+
+  #load(value) {
+    this.#past = [];
+    this.#future = [];
+    this.#replace(parse(value));
+  }
+
+  #commit(strokes) {
+    this.#past.push(this.#strokes);
+    this.#future = [];
+    this.#show(strokes);
+  }
+
+  #show(strokes) {
+    this.#edited = true;
+    this.#replace(strokes);
+  }
+
+  #replace(strokes) {
+    this.#strokes = strokes;
+    this.#current = null;
+    this.#animation = null;
+    this.#sync();
+    this.#requestRender();
+  }
+
+  // Tells the form, and assistive technology, what the field now contains.
+  #sync() {
+    const count = this.#strokes.length;
+    const { value } = this;
+    this.#internals.setFormValue(value, value);
+    this.#internals.ariaDescription = count ? `${count} stroke${count === 1 ? '' : 's'}` : 'Empty';
+    if (this.required && !count) {
+      this.#internals.setValidity({ valueMissing: true }, 'Please draw something.');
+    } else {
+      this.#internals.setValidity({});
+    }
+  }
+
+  // --- Rendering -----------------------------------------------------------
+
+  // `width` and `height` are the drawing's own units. CSS can display it at any
+  // size, and `touch-action` lets the page scroll over a pad you can't draw on.
+  #layout() {
+    this.#sheet.replaceSync(`
+      :host { display: inline-block; position: relative; width: ${this.width}px; max-width: 100%; border: 1px solid #8888; }
+      :host([hidden]) { display: none; }
+      :host(:disabled) { opacity: 0.5; }
+      canvas {
+        display: block; width: 100%; aspect-ratio: ${this.width} / ${this.height};
+      }
+      canvas + canvas {
+        position: absolute; inset: 0; height: 100%;
+        cursor: ${this.#editable ? 'crosshair' : 'default'};
+        touch-action: ${this.#editable ? 'none' : 'auto'};
+      }
+    `);
+    this.#painted = null;
+    this.#requestRender();
+  }
+
+  #requestRender() {
+    this.#frame ||= requestAnimationFrame(() => this.#render());
+  }
+
+  #render() {
+    cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
+    const { finished, changing } = this.#scene();
+
+    // Usually all that is new is one stroke at the end, or nothing at all.
+    if (this.#fit(this.#canvas)) this.#painted = null;
+    const context = this.#context(this.#canvas);
+    if (!this.#painted?.every((stroke, i) => stroke === finished[i])) {
+      context.clearRect(0, 0, this.width, this.height);
+      this.#painted = [];
+    }
+    for (const stroke of finished.slice(this.#painted.length)) paint(context, stroke);
+    this.#painted = finished;
+
+    if (changing) this.#fit(this.#overlay);
+    if (this.#overlay.width) {
+      const overlay = this.#context(this.#overlay);
+      overlay.clearRect(0, 0, this.width, this.height);
+      if (changing) paint(overlay, changing);
+    }
+
+    if (this.#animation) this.#requestRender();
+  }
+
+  // Matches a canvas to the screen's real pixels. Resizing one also clears it.
+  #fit(canvas) {
+    const width = Math.round((this.#canvas.clientWidth || this.width) * devicePixelRatio);
+    const height = Math.round((this.#canvas.clientHeight || this.height) * devicePixelRatio);
+    if (canvas.width === width && canvas.height === height) return false;
+    canvas.width = width;
+    canvas.height = height;
+    return true;
+  }
+
+  #context(canvas) {
+    const context = canvas.getContext('2d');
+    context.setTransform(canvas.width / this.width, 0, 0, canvas.height / this.height, 0, 0);
+    context.lineCap = context.lineJoin = 'round';
+    return context;
+  }
+
+  // What to show now: strokes that are complete, and the one that is not.
+  #scene() {
+    const strokes = this.#strokes;
+    if (!this.#animation) return { finished: strokes, changing: this.#current?.stroke };
+
+    const { startedAt, speed } = this.#animation;
+    let remaining = (performance.now() - startedAt) * speed;
+    for (const [i, stroke] of strokes.entries()) {
+      const duration = stroke.points.at(-1)[2];
+      if (remaining < duration) {
+        const points = stroke.points.filter(([, , time]) => time <= remaining);
+        return { finished: strokes.slice(0, i), changing: points.length ? { ...stroke, points } : null };
+      }
+      remaining -= duration + PAUSE_BETWEEN_STROKES;
+    }
+    this.#animation = null;
+    return { finished: strokes };
+  }
+}
+
+function paint(context, { color, size, points }) {
+  context.strokeStyle = color;
+  context.lineWidth = size;
+  context.stroke(smoothPath(points));
+}
+
+// Curves through the midpoints between samples, using the samples as controls.
+function smoothPath(points) {
+  const path = new Path2D();
+  const [x, y] = points[0];
+  path.moveTo(x, y);
+  for (let i = 1; i < points.length - 1; i++) {
+    const [cx, cy] = points[i];
+    const [nx, ny] = points[i + 1];
+    path.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
+  }
+  const [endX, endY] = points.at(-1);
+  path.lineTo(points.length === 1 ? endX + 0.01 : endX, endY); // a tap is a dot
+  return path;
+}
+
+// Like a native input, an unusable value becomes an empty one.
+function parse(value) {
+  if (!value) return [];
+  try {
+    return JSON.parse(value).strokes.map(readStroke).filter((stroke) => stroke.points.length);
+  } catch {
+    console.warn('<sketch-pad>: ignored a value that is not a drawing');
+    return [];
+  }
+}
+
+const serialized = new WeakMap();
+
+function serialize(stroke) {
+  let json = serialized.get(stroke);
+  if (!json) {
+    let last = [0, 0, 0];
+    const points = stroke.points.map(([x, y, time]) => {
+      const point = [Math.round(x * 10), Math.round(y * 10), Math.round(time)];
+      const step = point.map((number, i) => number - last[i]);
+      last = point;
+      return step.join(' ');
+    });
+    json = JSON.stringify({ ...stroke, points: points.join(' ') });
+    serialized.set(stroke, json);
+  }
+  return json;
+}
+
+function unpack(text) {
+  const numbers = text.split(' ').map(Number);
+  const points = [];
+  let [x, y, time] = [0, 0, 0];
+  for (let i = 0; i < numbers.length; i += 3) {
+    x += numbers[i];
+    y += numbers[i + 1];
+    time += numbers[i + 2];
+    points.push([x / 10, y / 10, time]);
+  }
+  return points;
+}
+
+function readStroke({ color, size, points, lines }) {
+  // Sketchpad 0.1 stored { start, end } pairs and played them 10 ms apart.
+  points ??= lines.flatMap(({ start, end }, i) => (i ? [end] : [start, end])).map(({ x, y }, i) => [x, y, i * 10]);
+  if (typeof points === 'string') points = unpack(points);
+  if (!points.every((point) => point.length === 3 && point.every(Number.isFinite))) throw new TypeError();
+  return { color: String(color), size: positive(size, 4), points };
+}
+
+function positive(value, fallback) {
+  const number = Number(value);
+  return number > 0 && Number.isFinite(number) ? number : fallback;
+}
+
+function round(number) {
+  return Math.round(number * 10) / 10;
+}
+
+if (globalThis.customElements && !customElements.get('sketch-pad')) {
+  customElements.define('sketch-pad', SketchPad);
+}
