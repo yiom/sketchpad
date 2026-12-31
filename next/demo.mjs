@@ -30,7 +30,7 @@ const form = page(`
     <button type="button" commandfor="pad" command="--undo">Undo</button>
     <button type="button" commandfor="pad" command="--redo">Redo</button>
     <button type="button" commandfor="pad" command="--clear">Clear</button>
-    <button type="button" commandfor="pad" command="--animate">Animate</button>
+    <button type="button" commandfor="pad" command="--replay">Replay</button>
   </p>
   <p><button type="reset">Reset</button> <button>Send</button></p>
 </form>`);
@@ -38,7 +38,7 @@ const form = page(`
 const result = (drawing) => page(`
 <h1>The server received</h1>
 <sketch-pad id="pad" width="600" height="360" readonly aria-label="Submitted drawing" value="${escape(drawing)}"></sketch-pad>
-<p><button type="button" commandfor="pad" command="--animate">Animate</button> <a href="/">Draw another</a></p>
+<p><button type="button" commandfor="pad" command="--replay">Replay</button> <a href="/">Draw another</a></p>
 <p>${drawing.length} characters</p>
 <pre>${escape(drawing)}</pre>`);
 

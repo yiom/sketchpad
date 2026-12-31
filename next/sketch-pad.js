@@ -34,7 +34,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   #future = [];
   #edited = false; // once true, the `value` attribute is only the reset value
   #current = null; // the stroke being drawn: { pointerId, startedAt, stroke }
-  #animation = null;
+  #replaying = null;
   #frame = 0;
   #painted = null; // the strokes now on #canvas, or null to start over
 
@@ -69,7 +69,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   disconnectedCallback() {
     this.#resizeObserver.disconnect();
     this.#abandonStroke();
-    this.#animation = null;
+    this.#replaying = null;
   }
 
   attributeChangedCallback(name) {
@@ -103,7 +103,8 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   }
   set value(value) {
     this.#edited = true;
-    this.#load(value);
+    // Frameworks hand every change straight back; that must not lose the history.
+    if ((value ?? '') !== this.value) this.#load(value);
   }
 
   get defaultValue() { return this.getAttribute('value') ?? ''; }
@@ -138,7 +139,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   get height() { return positive(this.getAttribute('height'), 300); }
   set height(value) { this.setAttribute('height', value); }
 
-  get color() { return this.getAttribute('color') ?? '#000000'; }
+  get color() { return this.getAttribute('color') || '#000000'; }
   set color(value) { this.setAttribute('color', value); }
 
   get penSize() { return positive(this.getAttribute('pen-size'), 4); }
@@ -166,16 +167,17 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
     return true;
   }
 
-  // Redraws the sketch at the speed it was drawn.
-  animate({ speed = 1 } = {}) {
+  // Redraws the sketch at the speed it was drawn. Not called animate(), which
+  // every element already has.
+  replay({ speed = 1 } = {}) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.#abandonStroke();
-    this.#animation = { startedAt: performance.now(), speed };
+    this.#replaying = { startedAt: performance.now(), speed };
     this.#requestRender();
   }
 
   toBlob(type = 'image/png', quality) {
-    this.#animation = null;
+    this.#replaying = null;
     this.#render();
     return new Promise((resolve) => this.#canvas.toBlob(resolve, type, quality));
   }
@@ -189,7 +191,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
     // Firefox leaves its validation bubble open, covering whatever is below the
     // pad, until the field loses focus. This same press then focuses it again.
     if (!this.validity.valid) this.blur();
-    this.#animation = null;
+    this.#replaying = null;
     this.#overlay.setPointerCapture(event.pointerId);
     this.#current = {
       pointerId: event.pointerId,
@@ -249,7 +251,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
 
   // <button type="button" commandfor="pad" command="--undo">
   #onCommand(command) {
-    if (command === '--animate') return this.animate();
+    if (command === '--replay') return this.replay();
     if (!this.#editable || this.#current) return;
     const changed =
       command === '--undo' ? this.undo() :
@@ -285,7 +287,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   #replace(strokes) {
     this.#strokes = strokes;
     this.#current = null;
-    this.#animation = null;
+    this.#replaying = null;
     this.#sync();
     this.#requestRender();
   }
@@ -351,7 +353,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
       if (changing) paint(overlay, changing);
     }
 
-    if (this.#animation) this.#requestRender();
+    if (this.#replaying) this.#requestRender();
   }
 
   // Matches a canvas to the screen's real pixels. Resizing one also clears it.
@@ -374,9 +376,9 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   // What to show now: strokes that are complete, and the one that is not.
   #scene() {
     const strokes = this.#strokes;
-    if (!this.#animation) return { finished: strokes, changing: this.#current?.stroke };
+    if (!this.#replaying) return { finished: strokes, changing: this.#current?.stroke };
 
-    const { startedAt, speed } = this.#animation;
+    const { startedAt, speed } = this.#replaying;
     let remaining = (performance.now() - startedAt) * speed;
     for (const [i, stroke] of strokes.entries()) {
       const duration = stroke.points.at(-1)[2];
@@ -386,7 +388,7 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
       }
       remaining -= duration + PAUSE_BETWEEN_STROKES;
     }
-    this.#animation = null;
+    this.#replaying = null;
     return { finished: strokes };
   }
 }

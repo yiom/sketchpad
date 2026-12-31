@@ -15,6 +15,19 @@ export interface Drawing {
   strokes: Stroke[];
 }
 
+/** What every framework component accepts, besides ordinary HTML attributes. */
+export interface SketchPadProps {
+  name?: string;
+  form?: string;
+  /** The drawing's own units, and its natural size in CSS pixels. */
+  width?: number;
+  height?: number;
+  color?: string;
+  penSize?: number;
+  required?: boolean;
+  disabled?: boolean;
+}
+
 export class SketchPad extends HTMLElement {
   value: string;
   defaultValue: string;
@@ -37,7 +50,7 @@ export class SketchPad extends HTMLElement {
   undo(): boolean;
   redo(): boolean;
   clear(): boolean;
-  animate(options?: { speed?: number }): any;
+  replay(options?: { speed?: number }): void;
   toBlob(type?: string, quality?: number): Promise<Blob | null>;
 }
 
