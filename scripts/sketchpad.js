@@ -48,9 +48,32 @@ function Sketchpad(config) {
   this.penSize = config.penSize || this.element.attr('data-penSize') || 5;
 
   // ReadOnly sketchpads may not be modified
-  this.readOnly = config.readOnly ||
-                  this.element.attr('data-readOnly') ||
-                  false;
+  this._readOnly = Boolean(config.readOnly ||
+                           this.element.attr('data-readOnly') ||
+                           false);
+  Object.defineProperty(this, 'readOnly', {
+    enumerable: true,
+    configurable: true,
+    get: function() {
+      return this._readOnly;
+    },
+    set: function(value) {
+      this._readOnly = Boolean(value);
+      if (this.element) {
+        this.element.css({cursor: this._readOnly ? 'default' : 'crosshair'});
+      }
+      if (this._readOnly && this._sketching) {
+        this._sketching = false;
+      }
+      if (this.canvas) {
+        if (this._readOnly) {
+          this._unbindEvents();
+        } else {
+          this._bindEvents();
+        }
+      }
+    },
+  });
   if (!this.readOnly) {
       this.element.css({cursor: 'crosshair'});
   }
@@ -116,6 +139,9 @@ Sketchpad.prototype._stroke = function(start, end, color, size, compositeOperati
 //
 
 Sketchpad.prototype._mouseDown = function(event) {
+  if (this.readOnly) {
+    return;
+  }
   this._lastPosition = this._cursorPosition(event);
   this._currentStroke.color = this.color;
   this._currentStroke.size = this.penSize;
@@ -138,6 +164,9 @@ Sketchpad.prototype._mouseUp = function(event) {
 };
 
 Sketchpad.prototype._mouseMove = function(event) {
+  if (this.readOnly) {
+    return;
+  }
   var currentPosition = this._cursorPosition(event);
 
   this._draw(this._lastPosition, currentPosition, this.color, this.penSize);
@@ -150,6 +179,9 @@ Sketchpad.prototype._mouseMove = function(event) {
 };
 
 Sketchpad.prototype._touchStart = function(event) {
+  if (this.readOnly) {
+    return;
+  }
   event.preventDefault();
   if (this._sketching) {
     return;
@@ -190,6 +222,9 @@ Sketchpad.prototype._touchLeave = function(event) {
 };
 
 Sketchpad.prototype._touchMove = function(event) {
+  if (this.readOnly) {
+    return;
+  }
   event.preventDefault();
   var currentPosition = this._cursorPosition(event.changedTouches[0]);
 
@@ -200,6 +235,42 @@ Sketchpad.prototype._touchMove = function(event) {
   });
 
   this._lastPosition = currentPosition;
+};
+
+Sketchpad.prototype._unbindEvents = function() {
+  if (!this.canvas) {
+    return;
+  }
+  // Mouse
+  this.canvas.removeEventListener('mousedown', this._mouseDown);
+  this.canvas.removeEventListener('mousemove', this._mouseMove);
+  this.canvas.removeEventListener('mouseout', this._mouseUp);
+  this.canvas.removeEventListener('mouseup', this._mouseUp);
+
+  // Touch
+  this.canvas.removeEventListener('touchstart', this._touchStart);
+  this.canvas.removeEventListener('touchmove', this._touchMove);
+  this.canvas.removeEventListener('touchend', this._touchEnd);
+  this.canvas.removeEventListener('touchcancel', this._touchCancel);
+  this.canvas.removeEventListener('touchleave', this._touchLeave);
+};
+
+Sketchpad.prototype._bindEvents = function() {
+  if (!this.canvas) {
+    return;
+  }
+  this._unbindEvents();
+
+  // Mouse
+  this.canvas.addEventListener('mousedown', this._mouseDown);
+  this.canvas.addEventListener('mouseout', this._mouseUp);
+  this.canvas.addEventListener('mouseup', this._mouseUp);
+
+  // Touch
+  this.canvas.addEventListener('touchstart', this._touchStart);
+  this.canvas.addEventListener('touchend', this._touchEnd);
+  this.canvas.addEventListener('touchcancel', this._touchCancel);
+  this.canvas.addEventListener('touchleave', this._touchLeave);
 };
 
 //
@@ -216,20 +287,12 @@ Sketchpad.prototype.reset = function() {
   // Setup event listeners
   this.redraw(this.strokes);
 
+  this._unbindEvents();
   if (this.readOnly) {
     return;
   }
 
-  // Mouse
-  this.canvas.addEventListener('mousedown', this._mouseDown);
-  this.canvas.addEventListener('mouseout', this._mouseUp);
-  this.canvas.addEventListener('mouseup', this._mouseUp);
-
-  // Touch
-  this.canvas.addEventListener('touchstart', this._touchStart);
-  this.canvas.addEventListener('touchend', this._touchEnd);
-  this.canvas.addEventListener('touchcancel', this._touchCancel);
-  this.canvas.addEventListener('touchleave', this._touchLeave);
+  this._bindEvents();
 };
 
 Sketchpad.prototype.drawStroke = function(stroke) {
