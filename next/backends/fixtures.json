@@ -1,0 +1,51 @@
+{
+  "valid": [
+    {
+      "json": "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"200 1500 0 12 -3 8 15 20 9 -40 7 8\"}]}",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8000 6000\" width=\"400\" height=\"300\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" role=\"img\" aria-label=\"Drawing\"><path d=\"M400 3000Q424 2994 439 3014Q454 3034 414 3041L374 3048\" stroke=\"#2546d8\" stroke-width=\"80\"/></svg>"
+    },
+    {
+      "json": "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"100 100 0 50 50 10\"},{\"color\":\"rgba(200, 40, 40, .4)\",\"size\":2.5,\"points\":\"-20 -5 0 3 3 16 4 9 16\"}]}",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8000 6000\" width=\"400\" height=\"300\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" role=\"img\" aria-label=\"Drawing\"><path d=\"M200 200L300 300\" stroke=\"#2546d8\" stroke-width=\"80\"/><path d=\"M-40 -10Q-34 -4 -30 5L-26 14\" stroke=\"rgba(200, 40, 40, .4)\" stroke-width=\"50\"/></svg>"
+    },
+    {
+      "json": "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"rebeccapurple\",\"size\":12,\"points\":\"1000 1000 0\"}]}",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8000 6000\" width=\"400\" height=\"300\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" role=\"img\" aria-label=\"Drawing\"><path d=\"M2000 2000L2000 2000\" stroke=\"rebeccapurple\" stroke-width=\"240\"/></svg>"
+    },
+    {
+      "json": "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"color(display-p3 1 0 0 / 50%)\",\"size\":4,\"points\":\"0 0 0 1 1 1\"}]}",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8000 6000\" width=\"400\" height=\"300\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" role=\"img\" aria-label=\"Drawing\"><path d=\"M0 0L2 2\" stroke=\"color(display-p3 1 0 0 / 50%)\" stroke-width=\"80\"/></svg>"
+    },
+    {
+      "json": "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[]}",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8000 6000\" width=\"400\" height=\"300\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\" role=\"img\" aria-label=\"Drawing\"></svg>"
+    }
+  ],
+  "invalid": [
+    "nope",
+    "[]",
+    "7",
+    "null",
+    "{}",
+    "{\"width\":400,\"height\":300}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[\"x\"]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"1 2\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"1 2 x\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"1  2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"1 2 3\\n\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":\"1 2 99999999\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#2546d8\",\"size\":4,\"points\":[[1,2,3]]}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"\\\"><script>alert(1)</script>\",\"size\":4,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"url(https://example.com/x)\",\"size\":4,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#000\\n\",\"size\":4,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":null,\"size\":4,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#000\",\"size\":\"4\",\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#000\",\"size\":0,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":400,\"height\":300,\"strokes\":[{\"color\":\"#000\",\"size\":true,\"points\":\"1 2 3\"}]}",
+    "{\"version\":1,\"width\":-1,\"height\":300,\"strokes\":[]}",
+    "{\"version\":1,\"width\":\"400\",\"height\":300,\"strokes\":[]}",
+    "{\"version\":1,\"width\":1e9,\"height\":300,\"strokes\":[]}",
+    "{\"version\":2,\"width\":400,\"height\":300,\"strokes\":[]}"
+  ]
+}
