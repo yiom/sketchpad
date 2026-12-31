@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "django-sketchpad"
-version = "1.0.0a0"
+version = "2.0.0a0"
 description = "A drawing field for Django forms"
 license = "MIT"
 requires-python = ">=3.12"

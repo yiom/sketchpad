@@ -4,7 +4,7 @@ defmodule Sketchpad.MixProject do
   def project do
     [
       app: :sketchpad,
-      version: "1.0.0-alpha.0",
+      version: "2.0.0-alpha.0",
       elixir: "~> 1.18",
       deps: deps(),
       description: "A drawing field for Phoenix and LiveView forms",

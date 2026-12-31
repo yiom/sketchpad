@@ -1,6 +1,6 @@
 Gem::Specification.new do |spec|
   spec.name = "sketchpad"
-  spec.version = "1.0.0.alpha"
+  spec.version = "2.0.0.alpha"
   spec.summary = "A drawing field for Rails forms"
   spec.authors = ["YIOM"]
   spec.homepage = "https://github.com/yiom/sketchpad"

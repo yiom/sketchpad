@@ -19,7 +19,7 @@ It behaves like a `<textarea>` you draw in: it submits, resets, validates, and
 can be `disabled` or `readonly`. Its value is a JSON string, or `''` when empty.
 Mouse, touch and pen all work, and lines stay sharp on every screen.
 
-> **1.0 is in development.** Nothing here is published yet. The packages below
+> **2.0 is in development.** Nothing here is published yet. The packages below
 > are named as they will be.
 
 | Attributes | `name` `value` `required` `readonly` `disabled` `width` `height` `color` `pen-size` |
