@@ -218,6 +218,21 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 
       assert.ok(different < 20, `${different} pixels differ`);
     });
 
+    test('being moved in the page does not interrupt a stroke', async () => {
+      const move = () => pad((element) => element.form.append(element));
+      await move();
+      const box = await page.locator('#pad').boundingBox();
+      await page.mouse.move(box.x + 40, box.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 100, box.y + 40);
+      await move();
+      await page.mouse.move(box.x + 160, box.y + 40);
+      await page.mouse.move(box.x + 160, box.y - 5); // outside, so only capture can follow it
+      await page.mouse.up();
+      const points = await pad((element) => JSON.parse(element.value || '{"strokes":[{"points":""}]}').strokes[0].points);
+      assert.equal(points.split(' ').length, 4 * 3);
+    });
+
     test('an exported image can have a background', async () => {
       await draw();
       const corners = await pad(async (element) => {

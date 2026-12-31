@@ -67,12 +67,18 @@ export class SketchPad extends (globalThis.HTMLElement ?? Object) {
   connectedCallback() {
     if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
     this.#resizeObserver.observe(this.#canvas);
+    if (this.#current) this.#overlay.setPointerCapture(this.#current.pointerId);
   }
 
+  // Frameworks move elements by taking them out and putting them straight back,
+  // perhaps in the middle of a stroke. So first see whether this one returns.
   disconnectedCallback() {
     this.#resizeObserver.disconnect();
-    this.#abandonStroke();
-    this.#replaying = null;
+    queueMicrotask(() => {
+      if (this.isConnected) return;
+      this.#abandonStroke();
+      this.#replaying = null;
+    });
   }
 
   attributeChangedCallback(name) {
