@@ -1,40 +1,137 @@
 {
-  "name": "@amaplex-software/sketchpad",
-  "version": "0.1.0",
-  "description": "A simple sketchpad.",
-  "public": true,
+  "name": "sketchpad",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "description": "A drawing field for HTML forms.",
+  "homepage": "https://github.com/yiom/sketchpad",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yiom/sketchpad.git"
+    "url": "git+https://github.com/yiom/sketchpad.git"
   },
-  "scripts": {
-    "build": "webpack && webpack -p --output-filename sketchpad.min.js",
-    "watch": "webpack -d --watch",
-    "test": "eslint .",
-    "postinstall": "opencollective postinstall"
+  "bugs": "https://github.com/yiom/sketchpad/issues",
+  "author": "YIOM",
+  "funding": "https://opencollective.com/sketchpad",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./sketch-pad.d.ts",
+      "default": "./sketch-pad.js"
+    },
+    "./astro": "./frameworks/SketchPad.astro",
+    "./react": {
+      "types": "./frameworks/react.d.ts",
+      "default": "./frameworks/react.js"
+    },
+    "./preact": {
+      "types": "./frameworks/preact.d.ts",
+      "default": "./frameworks/preact.js"
+    },
+    "./vue": {
+      "types": "./frameworks/vue.d.ts",
+      "default": "./frameworks/vue.js"
+    },
+    "./svelte": {
+      "types": "./frameworks/SketchPad.svelte.d.ts",
+      "svelte": "./frameworks/SketchPad.svelte",
+      "default": "./frameworks/SketchPad.svelte"
+    },
+    "./solid": {
+      "types": "./frameworks/solid.d.ts",
+      "default": "./frameworks/solid.js"
+    },
+    "./angular": {
+      "types": "./frameworks/angular/dist/sketch-pad.d.ts",
+      "default": "./frameworks/angular/dist/sketch-pad.js"
+    },
+    "./qwik": {
+      "types": "./frameworks/qwik.d.ts",
+      "default": "./frameworks/sketch-pad.qwik.mjs"
+    }
   },
+  "files": [
+    "sketch-pad.js",
+    "sketch-pad.d.ts",
+    "frameworks/*.js",
+    "frameworks/*.mjs",
+    "frameworks/*.ts",
+    "frameworks/*.svelte",
+    "frameworks/angular/dist",
+    "frameworks/*.astro"
+  ],
   "keywords": [
     "sketchpad",
-    "javascript"
+    "drawing",
+    "web-component",
+    "form",
+    "astro",
+    "astro-component",
+    "react",
+    "preact",
+    "vue",
+    "svelte",
+    "solid",
+    "angular",
+    "qwik"
   ],
-  "author": "Yiom",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/yiom/sketchpad/issues"
+  "peerDependencies": {
+    "@angular/core": ">=22",
+    "@angular/forms": ">=22",
+    "@solidjs/web": ">=2",
+    "astro": ">=7",
+    "preact": ">=10",
+    "react": ">=18",
+    "solid-js": ">=2",
+    "svelte": ">=5",
+    "vue": ">=3.5",
+    "@builder.io/qwik": ">=1.20"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/forms": {
+      "optional": true
+    },
+    "@solidjs/web": {
+      "optional": true
+    },
+    "astro": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "@builder.io/qwik": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "node backends/fixtures.mjs && ngc -p frameworks/angular",
+    "demo": "node demo.mjs",
+    "prepack": "npm run build",
+    "test": "node --test test/"
   },
   "devDependencies": {
-    "babel": "^6.5.2",
-    "babel-core": "^6.7.7",
-    "babel-loader": "^6.2.4",
-    "babel-preset-es2015": "^6.6.0",
-    "babel-preset-stage-0": "^6.5.0",
-    "webpack": "^1.13.0"
-  },
-  "dependencies": {
-    "opencollective": "^1.0.3"
-  },
-  "collective": {
-    "type": "opencollective",
-    "url": "https://opencollective.com/sketchpad"
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "rxjs": "^7.8.0",
+    "typescript": "~6.0.3",
+    "playwright": "^1.60.0"
   }
 }

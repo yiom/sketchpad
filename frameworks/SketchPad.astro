@@ -4,7 +4,7 @@
 // Renders a plain <sketch-pad>. Astro bundles the script once per page, however
 // many pads there are, and leaves it out of pages that have none.
 import type { HTMLAttributes } from 'astro/types';
-import type { Drawing } from './sketch-pad.js';
+import type { Drawing } from '../sketch-pad.js';
 
 interface Props extends Omit<HTMLAttributes<'div'>, 'color'> {
   name?: string;
@@ -29,7 +29,7 @@ const json = value && typeof value === 'object' ? JSON.stringify(value) : value;
 </sketch-pad>
 
 <script>
-  import './sketch-pad.js';
+  import '../sketch-pad.js';
 </script>
 
 <style>

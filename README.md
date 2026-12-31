@@ -1,92 +1,113 @@
 # Sketchpad
-[![Backers on Open Collective](https://opencollective.com/sketchpad/backers/badge.svg)](#backers)
-[![Sponsors on Open Collective](https://opencollective.com/sketchpad/sponsors/badge.svg)](#sponsors) 
- 
-A simple sketchpad project. ([Live Demo](http://yiom.github.io/sketchpad/))
 
-[![NPM](https://nodei.co/npm/sketchpad.png?downloads=true)](https://nodei.co/npm/sketchpad/)
+A drawing field for HTML forms. No dependencies.
 
-## Authors
-- [Nihey Takizawa](https://github.com/nihey)
-- [Jean Lucas](https://github.com/jeanleonino)
-
-## Installation
-To install Sketchpad via [Bower](https://github.com/bower/bower):
-```
-$ bower install sketchpad --save
-```
-or use npm:
-```
-npm install sketchpad
-```
-
-## Usage
-
-Having a canvas on the DOM:
 ```html
-<canvas id="sketchpad"></canvas>
-```
-You should simply configure it by instantiating the Sketchpad:
-```js
-var sketchpad = new Sketchpad({
-  element: '#sketchpad',
-  width: 400,
-  height: 400,
-});
-```
-After that, the API provides a variety of functionalities:
-```js
-// undo
-sketchpad.undo();
+<script type="module" src="sketch-pad.js"></script>
 
-// redo
-sketchpad.redo();
+<form method="post">
+  <label for="pad">Your drawing</label>
+  <sketch-pad id="pad" name="drawing" required></sketch-pad>
 
-// Change color
-sketchpad.color = '#FF0000';
-
-// Change stroke size
-sketchpad.penSize = 10;
-
-// Playback each sketchpad stroke (10 ms is the time between each line piece)
-sketchpad.animate(10);
+  <button type="button" commandfor="pad" command="--undo">Undo</button>
+  <button type="button" commandfor="pad" command="--clear">Clear</button>
+  <button>Send</button>
+</form>
 ```
 
-For more documentation about the project, visit: TBA
+It behaves like a `<textarea>` you draw in: it submits, resets, validates, and
+can be `disabled` or `readonly`. Its value is a JSON string, or `''` when empty.
 
-## Contributing
+| Attributes | `name` `value` `required` `readonly` `disabled` `width` `height` `color` `pen-size` |
+|---|---|
+| Methods | `undo()` `redo()` `clear()` `replay({ speed })` `toBlob(type)` |
+| Button commands | `--undo` `--redo` `--clear` `--replay` |
+| Events | `input` and `change`, after each stroke |
 
-* Fork this repository.
-* Install with `npm install`
-* Send a PR
+Drawing needs a pointer, so offer another way to answer when one is required.
 
+## Frameworks
 
-### Contributors
+Each component is a thin layer over the same element. All of them render on the
+server, and pass other attributes and events straight through.
 
-This project exists thanks to all the people who contribute. 
-<a href="graphs/contributors"><img src="https://opencollective.com/sketchpad/contributors.svg?width=890&button=false" /></a>
+**React** 18+, including Next.js. Use `defaultValue` instead to leave it uncontrolled.
 
+```jsx
+import SketchPad from 'sketchpad/react'; // or 'sketchpad/preact'
 
-## Backers
+<SketchPad name="drawing" value={drawing} onChange={(event) => setDrawing(event.currentTarget.value)} />
+```
 
-Thank you to all our backers! 🙏 [[Become a backer](https://opencollective.com/sketchpad#backer)]
+**Vue** 3.5+, including Nuxt
 
-<a href="https://opencollective.com/sketchpad#backers" target="_blank"><img src="https://opencollective.com/sketchpad/backers.svg?width=890"></a>
+```vue
+<script setup>
+import SketchPad from 'sketchpad/vue';
+const drawing = ref('');
+</script>
 
+<template><SketchPad v-model="drawing" name="drawing" /></template>
+```
 
-## Sponsors
+**Svelte** 5, including SvelteKit
 
-Support this project by becoming a sponsor. Your logo will show up here with a link to your website. [[Become a sponsor](https://opencollective.com/sketchpad#sponsor)]
+```svelte
+<script>
+  import SketchPad from 'sketchpad/svelte';
+  let drawing = $state('');
+</script>
 
-<a href="https://opencollective.com/sketchpad/sponsor/0/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/0/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/1/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/1/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/2/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/2/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/3/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/3/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/4/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/4/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/5/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/5/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/6/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/6/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/7/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/7/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/8/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/8/avatar.svg"></a>
-<a href="https://opencollective.com/sketchpad/sponsor/9/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/9/avatar.svg"></a>
+<SketchPad bind:value={drawing} name="drawing" />
+```
 
+**Angular** 22+, with reactive forms, `ngModel` or `[(value)]`
 
+```ts
+import { SketchPad } from 'sketchpad/angular';
+
+@Component({
+  imports: [SketchPad, ReactiveFormsModule],
+  template: `<sketch-pad [formControl]="drawing" />`,
+})
+```
+
+**Solid** 2
+
+```jsx
+import SketchPad from 'sketchpad/solid';
+
+<SketchPad name="drawing" value={drawing()} onChange={(event) => setDrawing(event.currentTarget.value)} />
+```
+
+**Qwik** 1.20+
+
+```tsx
+import SketchPad from 'sketchpad/qwik';
+
+const drawing = useSignal('');
+<SketchPad bind:value={drawing} name="drawing" />
+```
+
+**Astro** 7+
+
+```astro
+---
+import SketchPad from 'sketchpad/astro';
+---
+<SketchPad name="drawing" required />
+```
+
+**Lit, Alpine, htmx** and server-rendered sites need no component. Import
+`sketchpad` once and use the tag like any other field:
+
+```html
+<!-- Lit -->    <sketch-pad .value=${this.drawing} @change=${(e) => (this.drawing = e.currentTarget.value)}></sketch-pad>
+<!-- Alpine --> <sketch-pad x-model="drawing"></sketch-pad>
+<!-- htmx -->   <form hx-post="/save"><sketch-pad name="drawing" required></sketch-pad></form>
+```
+
+## Development
+
+`node demo.mjs` serves a demo form. `npm run build` compiles the Angular
+component, the only part that needs a build step.
