@@ -122,7 +122,7 @@
     "build": "node backends/fixtures.mjs && ngc -p frameworks/angular",
     "demo": "node demo.mjs",
     "prepack": "npm run build",
-    "test": "node --test test/"
+    "test": "node --test 'test/*.test.js'"
   },
   "devDependencies": {
     "@angular/common": "^22.3.4",
