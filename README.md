@@ -2,6 +2,11 @@
 
 A drawing field for HTML forms. No dependencies.
 
+<img src=".github/sketch.svg" width="640" alt="A sailboat on the sea, drawing itself">
+
+That picture was drawn on a `<sketch-pad>` and saved with `toSVG()`. It replays
+itself without any JavaScript.
+
 ```html
 <script type="module" src="sketch-pad.js"></script>
 
@@ -19,16 +24,56 @@ It behaves like a `<textarea>` you draw in: it submits, resets, validates, and
 can be `disabled` or `readonly`. Its value is a JSON string, or `''` when empty.
 Mouse, touch and pen all work, and lines stay sharp on every screen.
 
-> **2.0 is in development.** Nothing here is published yet. The packages below
-> are named as they will be.
+> **2.0 is in development** and not on npm yet. Until it is, copy
+> [`sketch-pad.js`](sketch-pad.js) into your project: that one file is all of it.
+> The package names below are the ones it will have.
 
 | Attributes | `name` `value` `required` `readonly` `disabled` `width` `height` `color` `pen-size` |
 |---|---|
-| Methods | `undo()` `redo()` `clear()` `replay({ speed })` `toBlob(type)` |
-| Button commands | `--undo` `--redo` `--clear` `--replay` |
+| Properties | the same, and `eraser` |
+| Methods | `undo()` `redo()` `clear()` `replay({ speed })` `toBlob({ type, quality, background })` `toSVG({ animated, speed, label })` |
+| Button commands | `--undo` `--redo` `--clear` `--replay` `--eraser` |
 | Events | `input` and `change`, after each stroke |
 
 Drawing needs a pointer, so offer another way to answer when one is required.
+
+## What it can do
+
+**Save an SVG that draws itself.** Strokes remember how they were drawn. An
+animated SVG plays them back at the same pace, in an `<img>` or right in the
+page, and stays still for people who prefer less motion.
+
+```js
+pad.toSVG(); // a still picture
+pad.toSVG({ animated: true, speed: 2 });
+```
+
+It also works on a server, from a posted value. It throws if that is not a drawing.
+
+```js
+import { toSVG } from 'sketchpad';
+
+const svg = toSVG(formData.get('drawing'), { animated: true });
+```
+
+**Erase.** A `--eraser` button switches between pen and eraser, and the other end
+of a pen erases where the browser reports it. It takes whole strokes, and undo
+brings them back. Style the pad while erasing with `sketch-pad:state(eraser)`.
+
+```html
+<button type="button" commandfor="pad" command="--eraser">Pen / eraser</button>
+```
+
+**Draw over a picture.** Give the pad a CSS background. It is never part of the
+value, so undo and clear leave it alone. To export both together, pass it along:
+
+```html
+<sketch-pad id="pad" style="background: url(map.png) 0 0 / 100% 100%"></sketch-pad>
+```
+
+```js
+await pad.toBlob({ background: document.querySelector('img') }); // or a color, such as 'white'
+```
 
 ## Frameworks
 
@@ -181,7 +226,7 @@ class Post(models.Model):
 
 `new Sketchpad({ element })` and jQuery are gone: use the `<sketch-pad>` tag.
 Saved drawings still load, by setting them as its `value`. `animate()` is now
-`replay()`, at the speed it was drawn.
+`replay()`, at the speed it was drawn. The npm version of 0.1 needed jQuery.
 
 ## Development
 
@@ -200,4 +245,26 @@ render. Each one tests itself against it.
 
 Made by [Nihey Takizawa](https://github.com/nihey), [Jean Lucas](https://github.com/jeanleonino)
 and [everyone who has contributed](https://github.com/yiom/sketchpad/graphs/contributors).
-Support it on [Open Collective](https://opencollective.com/sketchpad). MIT licensed.
+MIT licensed.
+
+## Backers
+
+Thank you to all our backers! 🙏 [[Become a backer](https://opencollective.com/sketchpad#backer)]
+
+<a href="https://opencollective.com/sketchpad#backers" target="_blank"><img src="https://opencollective.com/sketchpad/backers.svg?width=890"></a>
+
+
+## Sponsors
+
+Support this project by becoming a sponsor. Your logo will show up here with a link to your website. [[Become a sponsor](https://opencollective.com/sketchpad#sponsor)]
+
+<a href="https://opencollective.com/sketchpad/sponsor/0/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/0/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/1/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/1/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/2/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/2/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/3/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/3/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/4/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/4/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/5/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/5/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/6/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/6/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/7/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/7/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/8/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/8/avatar.svg"></a>
+<a href="https://opencollective.com/sketchpad/sponsor/9/website" target="_blank"><img src="https://opencollective.com/sketchpad/sponsor/9/avatar.svg"></a>
