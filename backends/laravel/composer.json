@@ -1,0 +1,13 @@
+{
+  "name": "yiom/sketchpad",
+  "description": "A drawing field for Laravel forms",
+  "license": "MIT",
+  "require": {
+    "php": "^8.3",
+    "illuminate/contracts": "^12.0|^13.0",
+    "illuminate/support": "^12.0|^13.0",
+    "illuminate/view": "^12.0|^13.0"
+  },
+  "autoload": { "psr-4": { "Yiom\\Sketchpad\\": "src/" } },
+  "extra": { "laravel": { "providers": ["Yiom\\Sketchpad\\SketchpadServiceProvider"] } }
+}

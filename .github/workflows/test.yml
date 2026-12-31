@@ -1,0 +1,77 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  element:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm test
+        env: { BROWSER: '${{ matrix.browser }}' }
+
+  # Fails if sketch-pad.js changed and the copies in backends/ did not.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm install
+      - run: npm run build
+      - run: git diff --exit-code
+
+  rails:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backends/rails } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.4' }
+      - run: gem install actionview minitest --no-document
+      - run: ruby -Ilib test/drawing_test.rb
+
+  django:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backends/django } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - run: pip install django
+      - run: python tests/test_drawing.py
+        env: { PYTHONPATH: . }
+
+  laravel:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backends/laravel } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4' }
+      - run: composer require --dev phpunit/phpunit --no-interaction
+      - run: vendor/bin/phpunit tests
+
+  phoenix:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backends/phoenix } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with: { elixir-version: '1.18', otp-version: '27' }
+      - run: mix deps.get
+      - run: mix test
