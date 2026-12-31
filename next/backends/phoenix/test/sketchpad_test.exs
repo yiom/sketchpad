@@ -39,7 +39,10 @@ defmodule SketchpadTest do
     assert html =~ "required"
 
     assigns = %{json: json}
-    assert rendered_to_string(~H|<.drawing value={@json} label={"\"><b>"} />|) =~ ~s(aria-label="&quot;&gt;&lt;b&gt;")
+
+    assert rendered_to_string(~H|<.drawing value={@json} label={"\"><b>"} />|) =~
+             ~s(aria-label="&quot;&gt;&lt;b&gt;")
+
     assert rendered_to_string(~H|<.drawing value="nope" />|) == ""
     assert rendered_to_string(~H|<.drawing value={nil} />|) == ""
   end

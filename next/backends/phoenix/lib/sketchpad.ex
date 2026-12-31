@@ -45,7 +45,8 @@ defmodule Sketchpad do
       tabindex="0"
       phx-hook="SketchPad"
       {@rest}
-    ></sketch-pad>
+    >
+    </sketch-pad>
     """
   end
 
@@ -57,7 +58,8 @@ defmodule Sketchpad do
     ~H"{svg(@value, @label)}"
   end
 
-  defp svg(%Drawing{} = drawing, label), do: Phoenix.HTML.raw(Drawing.to_svg(drawing, label: label))
+  defp svg(%Drawing{} = drawing, label),
+    do: Phoenix.HTML.raw(Drawing.to_svg(drawing, label: label))
 
   defp svg(json, label) when is_binary(json) do
     case Drawing.parse(json) do

@@ -24,7 +24,8 @@ defmodule Sketchpad.Drawing do
 
   @spec parse(term) :: {:ok, t} | :error
   def parse(json) when is_binary(json) and byte_size(json) <= @max_bytes do
-    with {:ok, %{"version" => 1, "width" => width, "height" => height, "strokes" => strokes}} <- JSON.decode(json),
+    with {:ok, %{"version" => 1, "width" => width, "height" => height, "strokes" => strokes}} <-
+           JSON.decode(json),
          true <- is_side(width) and is_side(height) and is_list(strokes),
          {:ok, strokes} <- parse_strokes(strokes, color(), []) do
       {:ok, %__MODULE__{json: json, width: width, height: height, strokes: strokes}}
@@ -52,7 +53,11 @@ defmodule Sketchpad.Drawing do
     ])
   end
 
-  defp parse_strokes([%{"color" => color, "size" => size, "points" => points} | rest], format, done)
+  defp parse_strokes(
+         [%{"color" => color, "size" => size, "points" => points} | rest],
+         format,
+         done
+       )
        when is_binary(color) and is_side(size) and is_binary(points) do
     with true <- Regex.match?(format, color),
          {:ok, points} <- parse_points(String.split(points, " "), 0, 0, []) do
