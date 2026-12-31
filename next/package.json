@@ -6,11 +6,121 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": { "types": "./sketch-pad.d.ts", "default": "./sketch-pad.js" },
-    "./astro": "./SketchPad.astro"
+    ".": {
+      "types": "./sketch-pad.d.ts",
+      "default": "./sketch-pad.js"
+    },
+    "./astro": "./SketchPad.astro",
+    "./react": {
+      "types": "./frameworks/react.d.ts",
+      "default": "./frameworks/react.js"
+    },
+    "./preact": {
+      "types": "./frameworks/preact.d.ts",
+      "default": "./frameworks/preact.js"
+    },
+    "./vue": {
+      "types": "./frameworks/vue.d.ts",
+      "default": "./frameworks/vue.js"
+    },
+    "./svelte": {
+      "types": "./frameworks/SketchPad.svelte.d.ts",
+      "svelte": "./frameworks/SketchPad.svelte",
+      "default": "./frameworks/SketchPad.svelte"
+    },
+    "./solid": {
+      "types": "./frameworks/solid.d.ts",
+      "default": "./frameworks/solid.js"
+    },
+    "./angular": {
+      "types": "./frameworks/angular/dist/sketch-pad.d.ts",
+      "default": "./frameworks/angular/dist/sketch-pad.js"
+    },
+    "./qwik": {
+      "types": "./frameworks/qwik.d.ts",
+      "default": "./frameworks/sketch-pad.qwik.mjs"
+    }
   },
-  "files": ["sketch-pad.js", "sketch-pad.d.ts", "SketchPad.astro"],
-  "keywords": ["sketchpad", "drawing", "web-component", "form", "astro", "astro-component"],
-  "peerDependencies": { "astro": ">=5" },
-  "peerDependenciesMeta": { "astro": { "optional": true } }
+  "files": [
+    "sketch-pad.js",
+    "sketch-pad.d.ts",
+    "SketchPad.astro",
+    "frameworks/*.js",
+    "frameworks/*.mjs",
+    "frameworks/*.ts",
+    "frameworks/*.svelte",
+    "frameworks/angular/dist"
+  ],
+  "keywords": [
+    "sketchpad",
+    "drawing",
+    "web-component",
+    "form",
+    "astro",
+    "astro-component",
+    "react",
+    "preact",
+    "vue",
+    "svelte",
+    "solid",
+    "angular",
+    "qwik"
+  ],
+  "peerDependencies": {
+    "@angular/core": ">=22",
+    "@angular/forms": ">=22",
+    "@solidjs/web": ">=2",
+    "astro": ">=7",
+    "preact": ">=10",
+    "react": ">=18",
+    "solid-js": ">=2",
+    "svelte": ">=5",
+    "vue": ">=3.5",
+    "@builder.io/qwik": ">=1.20"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "@angular/forms": {
+      "optional": true
+    },
+    "@solidjs/web": {
+      "optional": true
+    },
+    "astro": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "@builder.io/qwik": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "ngc -p frameworks/angular",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "rxjs": "^7.8.0",
+    "typescript": "~6.0.3"
+  }
 }
