@@ -58,6 +58,10 @@ export class SketchPad extends HTMLElement {
 export interface SVGOptions {
   /** What a screen reader calls the image. Default: "Drawing". */
   label?: string;
+  /** Draws itself, as `replay()` would, without scripts. Works in an `<img>`. */
+  animated?: boolean;
+  /** How fast an animated one plays. Default: 1, the speed it was drawn. */
+  speed?: number;
 }
 
 /** Turns a value into an `<svg>`, on a server too. Throws if it is not a drawing. */

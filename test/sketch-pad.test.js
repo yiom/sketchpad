@@ -188,6 +188,32 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ['chromium', 
       assert.ok(different < 20, `${different} pixels differ`);
     });
 
+    test('an animated SVG draws itself, even as an image', async () => {
+      const value = JSON.stringify({ version: 1, width: 300, height: 200, strokes: [
+        { color: '#000', size: 6, points: '200 200 0 1000 0 200 1000 0 200' },
+        { color: '#000', size: 6, points: '200 1000 0' },
+        { color: '#000', size: 6, points: '200 1500 0 1000 0 200 1000 0 200' },
+      ] });
+      const show = async (options) => {
+        await page.setContent(`<body style="margin:0"><img src="data:image/svg+xml,${encodeURIComponent(toSVG(value, options))}">`);
+        await page.$eval('img', (image) => image.decode());
+      };
+      const picture = async () => (await page.screenshot()).toString('base64');
+      await show();
+      const finished = await picture();
+      await show({ animated: true, speed: 0.5 });
+      assert.notEqual(await picture(), finished);
+      await page.waitForTimeout(3000);
+      assert.equal(await picture(), finished);
+
+      // Inline, because Playwright's setting does not reach inside images.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setContent(toSVG(value, { animated: true, speed: 0.01 }));
+      const still = await picture();
+      await page.setContent(toSVG(value));
+      assert.equal(await picture(), still, 'is still for people who prefer less motion');
+    });
+
     test('drawings from Sketchpad 0.1 load', async () => {
       const old = { strokes: [{ color: '#f00', size: 5, lines: [
         { start: { x: 1, y: 2 }, end: { x: 3, y: 4 } },

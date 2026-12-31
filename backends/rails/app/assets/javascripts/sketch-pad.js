@@ -425,10 +425,14 @@ const COLOR = /^(?:#[0-9a-f]{3,8}|[a-z]{1,30}|(?:rgb|hsl)a?\([\w .,%/+-]*\)|(?:h
 //
 // Numbers are in twentieths of a unit. Midpoints are then whole, so every
 // language in backends/ can print exactly the same thing.
-export function toSVG(value, { label = 'Drawing' } = {}) {
+//
+// `animated` makes one that draws itself, as replay() would, without scripts:
+// it also works as the src of an <img>.
+export function toSVG(value, { label = 'Drawing', animated = false, speed = 1 } = {}) {
   if (!value) return '';
   const { width, height, strokes } = JSON.parse(value);
   const units = (...numbers) => numbers.map((number) => Math.round(number * 20)).join(' ');
+  let begin = 0;
   const paths = readStrokes(strokes).map(({ color, size, points }) => {
     let d = '';
     trace(points, {
@@ -436,11 +440,36 @@ export function toSVG(value, { label = 'Drawing' } = {}) {
       quadraticCurveTo: (cx, cy, x, y) => { d += `Q${units(cx, cy)} ${units(x, y)}`; },
       lineTo: (...to) => { d += `L${units(...to)}`; },
     });
-    return `<path d="${d}" stroke="${COLOR.test(color) ? color : '#000'}" stroke-width="${units(size)}"/>`;
+    const path = `<path d="${d}" stroke="${COLOR.test(color) ? color : '#000'}" stroke-width="${units(size)}"`;
+    if (!animated) return `${path}/>`;
+    const style = drawing(points, begin, speed);
+    begin += (points.at(-1)[2] + PAUSE_BETWEEN_STROKES) / speed;
+    return `${path} pathLength="1" style="animation:${style}"/>`;
   });
   const [w, h] = [positive(width, 400), positive(height, 300)];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${units(w, h)}" width="${Math.round(w)}" height="${Math.round(h)}" ` +
-    `fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${escape(label)}">${paths.join('')}</svg>`;
+    `fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${escape(label)}">` +
+    `${animated ? KEYFRAMES : ''}${paths.join('')}</svg>`;
+}
+
+// A path waits its turn, hidden, and is then revealed as one dash growing to its
+// full length, which `pathLength` makes 1. After that only the plain path is
+// left, which is also all there is for people who prefer less motion.
+const KEYFRAMES = '<style>@media (prefers-reduced-motion:no-preference){' +
+  '@keyframes sketch-pad-wait{from,to{visibility:hidden}}' +
+  '@keyframes sketch-pad-draw{from{stroke-dasharray:1 2;stroke-dashoffset:1}to{stroke-dasharray:1 2;stroke-dashoffset:0}}}</style>';
+
+function drawing(points, begin, speed) {
+  const seconds = (ms) => `${+(ms / 1000).toFixed(3)}s`;
+  const wait = `sketch-pad-wait ${seconds(begin)}`;
+  const duration = points.at(-1)[2];
+  if (!(duration > 0)) return wait; // a dot simply appears
+
+  // How far along the path each sample is, and when: the pace it was drawn at.
+  let length = 0;
+  const lengths = points.map(([x, y], i) => (length += i && Math.hypot(x - points[i - 1][0], y - points[i - 1][1])));
+  const pace = points.map(([, , time], i) => `${+(lengths[i] / length).toFixed(3)} ${+((time / duration) * 100).toFixed(1)}%`);
+  return `${wait},sketch-pad-draw ${seconds(duration / speed)} linear(${pace}) ${seconds(begin)}`;
 }
 
 function escape(text) {
